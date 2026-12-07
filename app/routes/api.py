@@ -183,9 +183,11 @@ def generate(req: GenerateClientRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="filename must end with .py")
     client = generate_client(traces_, graph, deps, session_id, filename=filename)
     out_path = config.generated_dir() / filename
-    out_path.write_text(client.code, encoding="utf-8")
+    # Force LF so the on-disk artifact matches the API response byte-for-byte
+    # across platforms (Path.write_text otherwise translates to CRLF on Windows).
+    out_path.write_text(client.code, encoding="utf-8", newline="\n")
     (config.generated_dir() / (Path(filename).stem + "_README.md")).write_text(
-        client.readme, encoding="utf-8"
+        client.readme, encoding="utf-8", newline="\n"
     )
     client.path = str(out_path)
     database.save_client(session_id, client)

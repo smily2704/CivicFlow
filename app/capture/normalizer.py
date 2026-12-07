@@ -69,7 +69,12 @@ def redact_body(text: str | None) -> str | None:
         # Not JSON: strip obvious secret-looking key=value pairs.
         return re.sub(r"(?i)\b(pass(word)?|pwd|secret|token|api[_-]?key)\s*[:=]\s*[^,&\s\"']+",
                       r"\1=" + REDACTED, text)
-    return json.dumps(redact_json(parsed), ensure_ascii=False)
+    redacted = redact_json(parsed)
+    # Preserve the original byte-for-byte when nothing needed redaction so that
+    # captured request bodies stay faithful for replay / client generation.
+    if redacted == parsed:
+        return text
+    return json.dumps(redacted, ensure_ascii=False)
 
 
 def is_api_url(url: str, allowed_origin: str, allowed_prefix: str = "/demo-api/") -> bool:
@@ -79,11 +84,14 @@ def is_api_url(url: str, allowed_origin: str, allowed_prefix: str = "/demo-api/"
     except Exception:
         return False
     origin = urlsplit(allowed_origin)
-    if parts.scheme not in ("http", "https"):
+    if parts.scheme not in ("http", "https") or origin.scheme not in ("http", "https"):
         return False
     if (parts.hostname or "").lower() != (origin.hostname or "").lower():
         return False
-    if origin.port and parts.port and parts.port != origin.port:
+    default_port = {"http": 80, "https": 443}
+    if (parts.port or default_port[parts.scheme]) != (
+        origin.port or default_port[origin.scheme]
+    ):
         return False
     return parts.path.startswith(allowed_prefix)
 

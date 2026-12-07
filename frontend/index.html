@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIVICFLOW · Workflow Reverse-Engineering Console</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">CF</span>
+    <div>
+      <h1>CIVICFLOW</h1>
+      <p>Evidence-guided reconstruction of stateful API workflows from observed browser traffic.</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="health" class="health health-unknown">checking…</span>
+    <a class="link" href="/docs" target="_blank" rel="noopener">API docs</a>
+    <a class="link" href="/portal" target="_blank" rel="noopener">Demo portal</a>
+  </div>
+</header>
+
+<main>
+  <section class="card run-card">
+    <div class="run-grid">
+      <label class="field">
+        <span>Base URL</span>
+        <input id="baseUrl" value="http://127.0.0.1:8000" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>Portal path</span>
+        <input id="portalPath" value="/demo/portal.html?autorun=1" spellcheck="false">
+      </label>
+      <label class="field checkbox">
+        <input type="checkbox" id="headless" checked>
+        <span>Headless Chromium</span>
+      </label>
+      <button id="discoverBtn" class="btn primary">Run discovery</button>
+    </div>
+    <p class="hint">Discovery drives the synthetic portal in Chromium and captures only loopback <code>/demo-api/</code> traffic. All data is synthetic.</p>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="traces">Traces</button>
+    <button class="tab" data-tab="endpoints">Endpoints</button>
+    <button class="tab" data-tab="dependencies">Dependencies</button>
+    <button class="tab" data-tab="workflow">Workflow</button>
+    <button class="tab" data-tab="client">Client</button>
+    <button class="tab" data-tab="replay">Replay</button>
+    <button class="tab" data-tab="drift">Drift</button>
+    <button class="tab" data-tab="metrics">Metrics</button>
+  </nav>
+
+  <section id="panel-overview" class="panel active">
+    <div id="statGrid" class="stat-grid"></div>
+    <div class="card">
+      <h2>Session</h2>
+      <div id="sessionMeta" class="muted">No session captured yet. Run discovery to begin.</div>
+    </div>
+    <div class="card">
+      <h2>Activity log</h2>
+      <pre id="log" class="log">ready</pre>
+    </div>
+  </section>
+
+  <section id="panel-traces" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Captured traces</h2><button class="btn ghost" data-refresh="traces">Refresh</button></div>
+      <div id="tracesBody" class="table-wrap muted">No traces yet.</div>
+    </div>
+  </section>
+
+  <section id="panel-endpoints" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Endpoint inventory</h2><button class="btn ghost" data-refresh="endpoints">Refresh</button></div>
+      <div id="endpointsBody" class="table-wrap muted">No endpoints yet.</div>
+    </div>
+  </section>
+
+  <section id="panel-dependencies" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Dependency instances</h2><button class="btn ghost" data-refresh="dependencies">Refresh</button></div>
+      <div id="depsBody" class="table-wrap muted">No dependencies yet.</div>
+    </div>
+  </section>
+
+  <section id="panel-workflow" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Workflow graph</h2><button class="btn ghost" data-refresh="workflow">Refresh</button></div>
+      <div id="workflowBody" class="muted">No workflow yet.</div>
+    </div>
+  </section>
+
+  <section id="panel-client" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Generate HTTPX client</h2></div>
+      <div class="run-grid compact">
+        <label class="field"><span>Filename</span><input id="clientFilename" value="court_case_client.py" spellcheck="false"></label>
+        <button id="generateBtn" class="btn primary">Generate</button>
+        <a id="downloadBtn" class="btn ghost disabled" href="#" aria-disabled="true">Download .py</a>
+      </div>
+      <div id="clientSummary" class="muted">Generate a client from the captured workflow.</div>
+      <pre id="clientCode" class="code muted">—</pre>
+    </div>
+  </section>
+
+  <section id="panel-replay" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Replay generated client</h2><button id="replayBtn" class="btn primary">Run replay</button></div>
+      <div id="replayBody" class="muted">No replay yet. Generate a client first.</div>
+    </div>
+  </section>
+
+  <section id="panel-drift" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Schema drift analysis</h2></div>
+      <div class="drift-grid">
+        <label class="field"><span>Baseline JSON</span><textarea id="driftBaseline" spellcheck="false">{"case_id":"CASE-1042","status":"Pending"}</textarea></label>
+        <label class="field"><span>Current JSON</span><textarea id="driftCurrent" spellcheck="false">{"case_reference":"CASE-1042","status":"Pending"}</textarea></label>
+      </div>
+      <div class="run-grid compact">
+        <label class="field"><span>Operation (optional)</span><input id="driftOperation" value="GET /demo-api/cases/{case_id}" spellcheck="false"></label>
+        <button id="driftBtn" class="btn primary">Analyse drift</button>
+      </div>
+      <div id="driftBody" class="muted">Provide two JSON documents to compare.</div>
+    </div>
+  </section>
+
+  <section id="panel-metrics" class="panel">
+    <div class="card">
+      <div class="card-head"><h2>Benchmark metrics</h2><button class="btn ghost" data-refresh="metrics">Refresh</button></div>
+      <div id="metricsBody" class="muted">Loading…</div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  Synthetic local data only · no real court or government service is contacted · <span id="version">CIVICFLOW</span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

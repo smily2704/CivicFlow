@@ -96,7 +96,9 @@ def get_traces(session: str | None = None) -> list[dict[str, Any]]:
 
 
 def latest_session() -> str | None:
-    rows = _select("SELECT session FROM traces ORDER BY seq DESC LIMIT 1")
+    # ``seq`` restarts at 1 for every capture session, so ordering by it would
+    # return an arbitrary (often stale) session. rowid reflects insertion order.
+    rows = _select("SELECT session FROM traces ORDER BY rowid DESC LIMIT 1")
     if rows:
         return rows[0]["session"]
     rows = _select("SELECT session FROM graphs ORDER BY rowid DESC LIMIT 1")
