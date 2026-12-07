@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Court Portal (Synthetic)</title>
+<style>
+  :root { --bg:#0f141b; --panel:#161d27; --line:#263141; --text:#d7dee8; --muted:#8b98ab; --accent:#4da3ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 26px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { margin:0; font-size:18px; font-weight:600; }
+  header p { margin:4px 0 0; font-size:12px; color:var(--muted); letter-spacing:.04em; }
+  main { padding:22px 26px; max-width:1180px; margin:0 auto; }
+  .search { display:flex; gap:10px; align-items:center; margin-bottom:18px; flex-wrap:wrap; }
+  input { background:#0c1117; border:1px solid var(--line); color:var(--text); padding:9px 12px; border-radius:5px; min-width:240px; font-size:14px; }
+  button { background:var(--accent); color:#04121f; border:0; padding:9px 16px; border-radius:5px; font-weight:600; cursor:pointer; font-size:14px; }
+  button:hover { filter:brightness(1.08); }
+  #status { font-size:13px; color:var(--muted); }
+  #results { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+  .case-card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; font-size:13px; cursor:default; }
+  .case-card b { color:var(--accent); }
+  .panels { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:14px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .panel h3 { margin:0; padding:9px 13px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); border-bottom:1px solid var(--line); }
+  pre { margin:0; padding:12px 13px; font-size:12px; line-height:1.5; overflow:auto; max-height:230px; color:#b9c6d6; font-family: Consolas, "Courier New", monospace; }
+  footer { padding:20px 26px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>High Court Demo Portal</h1>
+  <p>SYNTHETIC DEMONSTRATION DATA &mdash; not a government website. No real case information.</p>
+</header>
+
+<main>
+  <div class="search">
+    <input id="caseNumber" value="WP-2026-1042" aria-label="Case number">
+    <button id="searchBtn">Search cases</button>
+    <span id="status">ready</span>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="panels">
+    <div class="panel"><h3>1 · Session (POST)</h3><pre id="p-session">-</pre></div>
+    <div class="panel"><h3>2 · Search</h3><pre id="p-search">-</pre></div>
+    <div class="panel"><h3>3 · Case details</h3><pre id="p-details">-</pre></div>
+    <div class="panel"><h3>4 · Hearing history</h3><pre id="p-history">-</pre></div>
+    <div class="panel"><h3>5 · Latest order</h3><pre id="p-order">-</pre></div>
+    <div class="panel"><h3>6 · File note (POST)</h3><pre id="p-note">-</pre></div>
+  </div>
+</main>
+
+<footer>All information on this page is synthetic and generated locally for the CIVICFLOW research demonstration.</footer>
+
+<script>
+"use strict";
+
+function show(id, data) {
+  document.getElementById(id).textContent = JSON.stringify(data, null, 2);
+}
+function setStatus(msg) {
+  document.getElementById("status").textContent = msg;
+}
+
+async function jget(url) {
+  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(url + " -> HTTP " + res.status);
+  return body;
+}
+
+async function jpost(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(url + " -> HTTP " + res.status);
+  return body;
+}
+
+function renderResults(results) {
+  const el = document.getElementById("results");
+  el.innerHTML = "";
+  results.forEach(function (r) {
+    const card = document.createElement("div");
+    card.className = "case-card";
+    card.innerHTML = "<b>" + r.case_id + "</b><br>" + r.case_number + "<br>" + r.court;
+    el.appendChild(card);
+  });
+}
+
+async function runWorkflow(caseNumber) {
+  window.__civicflow_done = false;
+  setStatus("running workflow…");
+  try {
+    // Step 1 - establish session state (POST)
+    const session = await jpost("/demo-api/session", {});
+    show("p-session", session);
+    const sid = session.session_id;
+
+    // Step 2 - search for a case (query parameters)
+    const search = await jget(
+      "/demo-api/cases/search?case_number=" + encodeURIComponent(caseNumber) +
+      "&sid=" + encodeURIComponent(sid)
+    );
+    show("p-search", search);
+    const results = search.results || [];
+    renderResults(results);
+    if (!results.length) throw new Error("no cases matched " + caseNumber);
+
+    // The browser now uses a value produced by the search response.
+    const caseId = results[0].case_id;
+
+    // Step 3 - case details (path parameter from step 2 response)
+    const details = await jget(
+      "/demo-api/cases/" + encodeURIComponent(caseId) + "?sid=" + encodeURIComponent(sid)
+    );
+    show("p-details", details);
+
+    // Step 4 - hearing history (path parameter)
+    const history = await jget(
+      "/demo-api/cases/" + encodeURIComponent(caseId) + "/history?sid=" + encodeURIComponent(sid)
+    );
+    show("p-history", history);
+
+    // Step 5 - latest order (path parameter)
+    const order = await jget(
+      "/demo-api/cases/" + encodeURIComponent(caseId) + "/orders/latest?sid=" + encodeURIComponent(sid)
+    );
+    show("p-order", order);
+
+    // Step 6 - file a note (POST payload referencing earlier responses)
+    const note = await jpost(
+      "/demo-api/cases/" + encodeURIComponent(caseId) + "/notes?sid=" + encodeURIComponent(sid),
+      {
+        case_id: caseId,
+        order_id: order.order_id,
+        note: "Auto-captured demo note",
+        author: "civicflow-demo"
+      }
+    );
+    show("p-note", note);
+
+    setStatus("workflow complete (" + results.length + " result(s))");
+  } catch (err) {
+    setStatus("error: " + err.message);
+  } finally {
+    window.__civicflow_done = true;
+  }
+}
+
+window.addEventListener("DOMContentLoaded", function () {
+  document.getElementById("searchBtn").addEventListener("click", function () {
+    runWorkflow(document.getElementById("caseNumber").value.trim());
+  });
+  if (window.location.search.indexOf("autorun=1") !== -1) {
+    runWorkflow("WP-2026-1042");
+  }
+});
+</script>
+</body>
+</html>
